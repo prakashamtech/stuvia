@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useGenerateVideo, useDownloadVideo, useVideoHistory, useClearVideoHistory } from '../hooks/useAI';
+import { useVideoGenerationFeatures } from '../hooks/useVideoGeneration';
 import { VIDEO_PROMPTS, MOTION_STRENGTHS, VIDEO_DURATIONS } from '../services/ai/video';
 import { 
   Film, 
@@ -32,10 +32,23 @@ const AIVideos = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   
-  const generateVideoMutation = useGenerateVideo();
-  const downloadVideoMutation = useDownloadVideo();
-  const { data: history = [], isLoading: historyLoading } = useVideoHistory();
-  const clearHistoryMutation = useClearVideoHistory();
+  const videoFeatures = useVideoGenerationFeatures();
+  const {
+    generateVideo: generateVideoMutation,
+    downloadVideo: downloadVideoMutation,
+    clearHistory: clearHistoryMutation,
+    history,
+    models,
+    envValidation,
+    isGenerating,
+    isDownloading,
+    historyLoading,
+    generateError,
+    downloadError,
+    hasValidEnvironment,
+    hasRequiredKeys,
+    getModelInfo,
+  } = videoFeatures;
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -250,8 +263,8 @@ const AIVideos = () => {
                 {/* Generate Button */}
                 <Button
                   onClick={handleGenerate}
-                  disabled={!imageFile || generateVideoMutation.isPending}
-                  className="w-full bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600"
+                  disabled={!imageFile || isGenerating || !hasRequiredKeys}
+                  className="w-full bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 disabled:opacity-50"
                 >
                   {generateVideoMutation.isPending ? (
                     <>
@@ -278,6 +291,15 @@ const AIVideos = () => {
                       This usually takes 1-3 minutes. Please be patient.
                     </p>
                   </div>
+                )}
+
+                {/* API Key Validation Alert */}
+                {!hasRequiredKeys && (
+                  <Alert className="border-amber-200 bg-amber-50">
+                    <AlertDescription className="text-amber-700">
+                      <strong>Missing API Key:</strong> Replicate API key not found. Please set <code>VITE_REPLICATE_API_KEY</code> in your .env file and restart the development server.
+                    </AlertDescription>
+                  </Alert>
                 )}
 
                 {/* Error Display */}

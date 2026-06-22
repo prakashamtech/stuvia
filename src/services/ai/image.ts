@@ -37,15 +37,19 @@ export async function generateImage(request: ImageGenerationRequest): Promise<Im
       throw new Error('Hugging Face API key is not configured');
     }
 
+    console.log('🎨 Image Generation Request:', {
+      prompt: request.prompt,
+      model: request.model || DEFAULT_MODEL,
+      apiKey: apiKey ? '✓ Present' : '✗ Missing'
+    });
+
     const requestBody = {
       inputs: request.prompt,
       parameters: {
-        model: request.model || DEFAULT_MODEL,
-        width: request.width || DEFAULT_WIDTH,
-        height: request.height || DEFAULT_HEIGHT,
         num_inference_steps: request.steps || DEFAULT_STEPS,
         guidance_scale: request.guidance_scale || DEFAULT_GUIDANCE_SCALE,
         num_images_per_prompt: 1,
+        max_sequence_length: 512,
       },
     };
 
@@ -63,8 +67,28 @@ export async function generateImage(request: ImageGenerationRequest): Promise<Im
       }
     );
 
+    console.log('📡 Hugging Face Response Status:', response.status);
+
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
+      console.error('❌ Hugging Face API Error:', {
+        status: response.status,
+        statusText: response.statusText,
+        error: errorData,
+        requestBody: requestBody
+      });
+      
+      // Specific error messages
+      if (response.status === 401) {
+        throw new Error('Invalid Hugging Face API key. Please check your VITE_HUGGINGFACE_API_KEY environment variable.');
+      } else if (response.status === 404) {
+        throw new Error('Model not found or not available. The FLUX.1-dev model might be loading or unavailable.');
+      } else if (response.status === 429) {
+        throw new Error('Rate limit exceeded. Please wait a moment and try again.');
+      } else if (response.status === 503) {
+        throw new Error('Model is currently loading. Please wait a moment and try again.');
+      }
+      
       throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
     }
 

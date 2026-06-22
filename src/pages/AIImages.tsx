@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useGenerateImage, useDownloadImage, useImageHistory, useClearImageHistory } from '../hooks/useAI';
+import { useImageGenerationFeatures } from '../hooks/useImageGeneration';
 import { IMAGE_PROMPTS, IMAGE_STYLES } from '../services/ai/image';
 import { 
   Palette, 
@@ -31,10 +31,23 @@ const AIImages = () => {
   const [guidanceScale, setGuidanceScale] = useState([3.5]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
-  const generateImageMutation = useGenerateImage();
-  const downloadImageMutation = useDownloadImage();
-  const { data: history = [], isLoading: historyLoading } = useImageHistory();
-  const clearHistoryMutation = useClearImageHistory();
+  const imageFeatures = useImageGenerationFeatures();
+  const {
+    generateImage: generateImageMutation,
+    downloadImage: downloadImageMutation,
+    clearHistory: clearHistoryMutation,
+    history,
+    models,
+    envValidation,
+    isGenerating,
+    isDownloading,
+    historyLoading,
+    generateError,
+    downloadError,
+    hasValidEnvironment,
+    hasRequiredKeys,
+    getModelInfo,
+  } = imageFeatures;
 
   const handleGenerate = async () => {
     if (!prompt.trim()) return;
@@ -228,8 +241,8 @@ const AIImages = () => {
                 {/* Generate Button */}
                 <Button
                   onClick={handleGenerate}
-                  disabled={!prompt.trim() || generateImageMutation.isPending}
-                  className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600"
+                  disabled={!prompt.trim() || isGenerating || !hasRequiredKeys}
+                  className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 disabled:opacity-50"
                 >
                   {generateImageMutation.isPending ? (
                     <>
@@ -243,6 +256,15 @@ const AIImages = () => {
                     </>
                   )}
                 </Button>
+
+                {/* API Key Validation Alert */}
+                {!hasRequiredKeys && (
+                  <Alert className="border-amber-200 bg-amber-50">
+                    <AlertDescription className="text-amber-700">
+                      <strong>Missing API Key:</strong> Hugging Face API key not found. Please set <code>VITE_HUGGINGFACE_API_KEY</code> in your .env file and restart the development server.
+                    </AlertDescription>
+                  </Alert>
+                )}
 
                 {/* Error Display */}
                 {generateImageMutation.error && (

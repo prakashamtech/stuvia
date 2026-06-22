@@ -37,22 +37,32 @@ export async function generateVideo(request: VideoGenerationRequest): Promise<Vi
       throw new Error('Replicate API key is not configured');
     }
 
+    console.log('🎬 Video Generation Request:', {
+      prompt: request.prompt,
+      duration: request.duration || DEFAULT_DURATION,
+      fps: request.fps || DEFAULT_FPS,
+      motion_strength: request.motion_strength || DEFAULT_MOTION_STRENGTH,
+      apiKey: apiKey ? '✓ Present' : '✗ Missing'
+    });
+
     // Convert image to base64
     const imageBase64 = await fileToBase64(request.image);
     
     const requestBody = {
-      version: "stable-video-diffusion-img2vid-xt-1-1", // Latest SVD model
+      version: "5599ed30f032f1a5bd2384a99833c89ec238d6ab35a1b60616a637e978b67d15", // Correct SVD version
       input: {
         image: imageBase64,
         prompt: request.prompt || "A cinematic video with smooth motion",
-        video_length: request.duration || DEFAULT_DURATION,
+        num_frames: (request.fps || DEFAULT_FPS) * (request.duration || DEFAULT_DURATION),
         fps: request.fps || DEFAULT_FPS,
-        motion_bucket_id: request.motion_strength || DEFAULT_MOTION_STRENGTH,
+        motion_bucket_id: Math.floor((request.motion_strength || DEFAULT_MOTION_STRENGTH) * 127),
         decode_latents: true,
       },
     };
 
     const startTime = Date.now();
+
+    console.log('📡 Sending to Replicate API:', requestBody);
 
     // Start prediction
     const response = await fetch('https://api.replicate.com/v1/predictions', {
@@ -64,8 +74,28 @@ export async function generateVideo(request: VideoGenerationRequest): Promise<Vi
       body: JSON.stringify(requestBody),
     });
 
+    console.log('📡 Replicate Response Status:', response.status);
+
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
+      console.error('❌ Replicate API Error:', {
+        status: response.status,
+        statusText: response.statusText,
+        error: errorData,
+        requestBody: requestBody
+      });
+      
+      // Specific error messages
+      if (response.status === 401) {
+        throw new Error('Invalid Replicate API key. Please check your VITE_REPLICATE_API_KEY environment variable.');
+      } else if (response.status === 402) {
+        throw new Error('Insufficient credits in your Replicate account. Please add credits to continue.');
+      } else if (response.status === 404) {
+        throw new Error('Model version not found. The Stable Video Diffusion model might be unavailable.');
+      } else if (response.status === 429) {
+        throw new Error('Rate limit exceeded. Please wait a moment and try again.');
+      }
+      
       throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
     }
 

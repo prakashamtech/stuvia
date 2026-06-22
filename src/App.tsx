@@ -1,8 +1,10 @@
+import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { runAllTests } from "./utils/quickTest";
 import Home from "./pages/Home.tsx";
 import Images from "./pages/Images.tsx";
 import Videos from "./pages/Videos.tsx";
@@ -19,7 +21,15 @@ import Fonts from "./pages/Fonts.tsx";
 
 const queryClient = new QueryClient();
 
-const App = () => (
+const App = () => {
+  // Run diagnostic tests on app load
+  React.useEffect(() => {
+    if (import.meta.env.DEV) {
+      runAllTests();
+    }
+  }, []);
+
+  return (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Toaster />
@@ -44,6 +54,7 @@ const App = () => (
       <AIChatbot />
     </TooltipProvider>
   </QueryClientProvider>
-);
+  );
+};
 
 export default App;

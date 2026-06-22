@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Features Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ccc; }
+        .success { color: green; }
+        .error { color: red; }
+        button { padding: 10px 20px; margin: 5px; }
+        #results { white-space: pre-wrap; font-family: monospace; }
+    </style>
+</head>
+<body>
+    <h1>🧪 AI Features Diagnostic Test</h1>
+    
+    <div class="test-section">
+        <h2>Environment Variables Test</h2>
+        <button onclick="testEnvironment()">Test Environment</button>
+    </div>
+    
+    <div class="test-section">
+        <h2>Hugging Face API Test</h2>
+        <button onclick="testHuggingFace()">Test HF API</button>
+    </div>
+    
+    <div class="test-section">
+        <h2>Replicate API Test</h2>
+        <button onclick="testReplicate()">Test Replicate API</button>
+    </div>
+    
+    <div class="test-section">
+        <h2>Results</h2>
+        <div id="results"></div>
+    </div>
+
+    <script>
+        const results = document.getElementById('results');
+        
+        function log(message) {
+            console.log(message);
+            results.textContent += message + '\n';
+        }
+        
+        function testEnvironment() {
+            log('🔍 Testing Environment Variables...');
+            
+            const hfKey = import.meta.env?.VITE_HUGGINGFACE_API_KEY || 
+                         process.env?.VITE_HUGGINGFACE_API_KEY ||
+                         'NOT_FOUND';
+            
+            const replicateKey = import.meta.env?.VITE_REPLICATE_API_KEY ||
+                               process.env?.VITE_REPLICATE_API_KEY ||
+                               'NOT_FOUND';
+            
+            log(`Hugging Face Key: ${hfKey.substring(0, 10)}...`);
+            log(`Replicate Key: ${replicateKey.substring(0, 10)}...`);
+            
+            if (hfKey === 'NOT_FOUND') {
+                log('❌ VITE_HUGGINGFACE_API_KEY not found');
+            } else if (!hfKey.startsWith('hf_')) {
+                log('❌ Hugging Face key format incorrect (should start with hf_)');
+            } else {
+                log('✅ Hugging Face key format correct');
+            }
+            
+            if (replicateKey === 'NOT_FOUND') {
+                log('❌ VITE_REPLICATE_API_KEY not found');
+            } else if (!replicateKey.startsWith('r8_')) {
+                log('❌ Replicate key format incorrect (should start with r8_)');
+            } else {
+                log('✅ Replicate key format correct');
+            }
+        }
+        
+        async function testHuggingFace() {
+            log('🧪 Testing Hugging Face API...');
+            
+            const apiKey = import.meta.env?.VITE_HUGGINGFACE_API_KEY || 
+                         process.env?.VITE_HUGGINGFACE_API_KEY;
+            
+            if (!apiKey || apiKey === 'NOT_FOUND') {
+                log('❌ No Hugging Face API key found');
+                return;
+            }
+            
+            try {
+                const response = await fetch('https://api-inference.huggingface.co/models/black-forest-labs/FLUX.1-dev', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${apiKey}`,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        inputs: "test image",
+                        parameters: {
+                            num_inference_steps: 1,
+                            guidance_scale: 1,
+                            num_images_per_prompt: 1,
+                        }
+                    }),
+                });
+                
+                log(`📊 Response Status: ${response.status} ${response.statusText}`);
+                
+                if (!response.ok) {
+                    const error = await response.json().catch(() => ({}));
+                    log('❌ API Error:');
+                    log(JSON.stringify(error, null, 2));
+                } else {
+                    log('✅ Hugging Face API test successful');
+                    const contentType = response.headers.get('content-type');
+                    log(`📊 Content-Type: ${contentType}`);
+                }
+                
+            } catch (error) {
+                log(`❌ Network Error: ${error.message}`);
+            }
+        }
+        
+        async function testReplicate() {
+            log('🧪 Testing Replicate API...');
+            
+            const apiKey = import.meta.env?.VITE_REPLICATE_API_KEY ||
+                         process.env?.VITE_REPLICATE_API_KEY;
+            
+            if (!apiKey || apiKey === 'NOT_FOUND') {
+                log('❌ No Replicate API key found');
+                return;
+            }
+            
+            try {
+                const response = await fetch('https://api.replicate.com/v1/predictions', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Token ${apiKey}`,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        version: "5599ed30f032f1a5bd2384a99833c89ec238d6ab35a1b60616a637e978b67d15",
+                        input: {
+                            prompt: "test",
+                            num_frames: 1,
+                            fps: 1,
+                        }
+                    }),
+                });
+                
+                log(`📊 Response Status: ${response.status} ${response.statusText}`);
+                
+                if (!response.ok) {
+                    const error = await response.json().catch(() => ({}));
+                    log('❌ API Error:');
+                    log(JSON.stringify(error, null, 2));
+                } else {
+                    log('✅ Replicate API test successful');
+                    const data = await response.json();
+                    log(`📊 Prediction ID: ${data.id}`);
+                }
+                
+            } catch (error) {
+                log(`❌ Network Error: ${error.message}`);
+            }
+        }
+        
+        // Auto-run environment test on page load
+        window.onload = () => {
+            log('🚀 AI Features Diagnostic Tool Loaded');
+            log('Click the buttons above to test each component');
+            log('');
+        };
+    </script>
+</body>
+</html>

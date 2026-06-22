@@ -160,14 +160,20 @@ export function useAllAIHistory() {
 
 // Utility hook for API key validation
 export function useValidateAPIKeys() {
+  const hfKey = import.meta.env.VITE_HUGGINGFACE_API_KEY;
+  const replicateKey = import.meta.env.VITE_REPLICATE_API_KEY;
+  const elevenLabsKey = import.meta.env.VITE_ELEVENLABS_API_KEY;
+  
+  console.log('🔑 API Key Validation:', {
+    hfKey: hfKey ? '✓ Present' : '✗ Missing',
+    replicateKey: replicateKey ? '✓ Present' : '✗ Missing',
+    elevenLabsKey: elevenLabsKey ? '✓ Present' : '✗ Missing',
+  });
+
   return {
-    hasHuggingFaceKey: !!import.meta.env.VITE_HUGGINGFACE_API_KEY,
-    hasReplicateKey: !!import.meta.env.VITE_REPLICATE_API_KEY,
-    hasElevenLabsKey: !!import.meta.env.VITE_ELEVENLABS_API_KEY,
-    allKeysPresent: !!(
-      import.meta.env.VITE_HUGGINGFACE_API_KEY &&
-      import.meta.env.VITE_REPLICATE_API_KEY &&
-      import.meta.env.VITE_ELEVENLABS_API_KEY
-    ),
+    hasHuggingFaceKey: !!hfKey,
+    hasReplicateKey: !!replicateKey,
+    hasElevenLabsKey: !!elevenLabsKey,
+    allKeysPresent: !!(hfKey && replicateKey && elevenLabsKey),
   };
 }
