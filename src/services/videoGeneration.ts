@@ -13,6 +13,18 @@ export interface VideoGenerationRequest {
   seed?: number;
 }
 
+function normalizeMotionStrength(value?: number): number | undefined {
+  if (value === undefined || Number.isNaN(value)) {
+    return undefined;
+  }
+
+  if (value <= 1) {
+    return Math.round(value * 255);
+  }
+
+  return Math.round(value);
+}
+
 export interface VideoGenerationResponse {
   success: boolean;
   video_url?: string;
@@ -165,7 +177,7 @@ function validateRequest(request: VideoGenerationRequest): void {
   }
 
   if (request.motion_strength && (request.motion_strength < 0 || request.motion_strength > 255)) {
-    throw new VideoGenerationError('Motion strength must be between 0 and 255', 'INVALID_MOTION_STRENGTH');
+    throw new VideoGenerationError('Motion strength must be between 0-1 or 0-255', 'INVALID_MOTION_STRENGTH');
   }
 
   if (request.prompt && request.prompt.length > 500) {
@@ -180,6 +192,8 @@ function buildRequestPayload(request: VideoGenerationRequest): { version: string
   const model = request.model || DEFAULT_MODEL;
   const modelConfig = SUPPORTED_VIDEO_MODELS[model];
 
+  const normalizedMotionStrength = normalizeMotionStrength(request.motion_strength);
+
   const payload: { version: string; input: any } = {
     version: modelConfig.version,
     input: {
@@ -193,7 +207,7 @@ function buildRequestPayload(request: VideoGenerationRequest): { version: string
 
   // Add motion strength if supported
   if (modelConfig.supportsMotionStrength) {
-    payload.input.motion_bucket_id = request.motion_strength || DEFAULT_MOTION_STRENGTH;
+    payload.input.motion_bucket_id = normalizedMotionStrength ?? DEFAULT_MOTION_STRENGTH;
   }
 
   // Add seed if supported
@@ -407,11 +421,11 @@ export async function generateVideo(request: VideoGenerationRequest): Promise<Vi
     validateRequest(request);
 
     // Get API key
-    const apiKey = import.meta.env.VITE_REPLICATE_API_KEY;
+    const apiKey = import.meta.env.VITE_REPLICATE_API_KEY || import.meta.env.VITE_REPLICATE_API_TOKEN;
     
     if (!apiKey) {
       throw new VideoGenerationError(
-        'Replicate API key not configured. Please set VITE_REPLICATE_API_KEY in your .env file.',
+        'Replicate API key not configured. Please set VITE_REPLICATE_API_KEY or VITE_REPLICATE_API_TOKEN in your .env file.',
         'MISSING_API_KEY'
       );
     }

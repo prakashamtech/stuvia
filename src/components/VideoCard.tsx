@@ -1,9 +1,9 @@
-import { useState } from "react";
-import { motion } from "framer-motion";
-import { Play, Download, Heart, Volume2, VolumeX, Maximize } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { useState, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Play, Pause, Download, Heart, Volume2, VolumeX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatCompactNumber, formatDuration, getInitials } from "@/utils/formatters";
 
 interface VideoCardProps {
   id: string | number;
@@ -24,7 +24,6 @@ interface VideoCardProps {
 }
 
 export const VideoCard = ({
-  id,
   title,
   thumbnail,
   videoUrl,
@@ -43,46 +42,56 @@ export const VideoCard = ({
   const [isHovered, setIsHovered] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
-  const formatDuration = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, "0")}`;
-  };
-
-  const formatNumber = (num: number) => {
-    if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`;
-    if (num >= 1000) return `${(num / 1000).toFixed(1)}K`;
-    return num.toString();
-  };
-
-  const handlePlayToggle = () => {
-    setIsPlaying(!isPlaying);
+  const togglePlay = () => {
+    if (!videoRef.current || !videoUrl) return;
+    if (isPlaying) {
+      videoRef.current.pause();
+    } else {
+      videoRef.current.play().catch(() => {});
+    }
   };
 
   return (
-    <motion.div
-      whileHover={{ y: -4, scale: 1.02 }}
-      whileTap={{ scale: 0.98 }}
-      transition={{ type: "spring", stiffness: 300, damping: 30 }}
-      className={`group cursor-pointer ${className}`}
+    <motion.article
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      whileHover={{ y: -6 }}
+      transition={{ type: "spring", stiffness: 320, damping: 28 }}
+      className={`group relative rounded-3xl bg-card text-card-foreground shadow-soft hover:shadow-glow transition-shadow duration-300 overflow-hidden border border-white/5 ${className}`}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      aria-label={title}
     >
-      <Card className="overflow-hidden border-0 shadow-lg hover:shadow-2xl transition-shadow duration-300">
-        <div className="relative aspect-video overflow-hidden bg-gray-100">
-          {/* Video Thumbnail */}
-          <img
-            src={thumbnail}
-            alt={title}
-            className={`w-full h-full object-cover transition-transform duration-300 ${
-              isHovered ? "scale-110" : ""
-            }`}
-          />
+      {/* Media */}
+      <div className="relative aspect-video overflow-hidden bg-muted">
+        {!imageLoaded && <Skeleton className="absolute inset-0 rounded-none shimmer" />}
 
-          {/* Video Preview (if available) */}
+        <motion.img
+          src={thumbnail}
+          alt={title}
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setImageLoaded(true)}
+          className={`absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-out ${
+            isHovered ? "scale-110" : "scale-100"
+          }`}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: imageLoaded ? (isHovered && videoUrl ? 0 : 1) : 0 }}
+          transition={{ duration: 0.4 }}
+        />
+
+        <AnimatePresence>
           {videoUrl && isHovered && (
-            <video
+            <motion.video
+              ref={videoRef}
+              key={videoUrl}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25 }}
               className="absolute inset-0 w-full h-full object-cover"
               src={videoUrl}
               autoPlay
@@ -93,129 +102,138 @@ export const VideoCard = ({
               onPause={() => setIsPlaying(false)}
             />
           )}
+        </AnimatePresence>
 
-          {/* Duration Badge */}
-          {duration && (
-            <div className="absolute bottom-2 right-2">
-              <Badge className="bg-black/70 text-white text-xs">
-                {formatDuration(duration)}
-              </Badge>
+        {/* Top glass bar */}
+        <div className="absolute top-0 left-0 right-0 p-3 flex items-start justify-between gap-2 pointer-events-none">
+          <div className="glass rounded-full px-2 py-1.5 min-w-0 flex items-center gap-2">
+            <div className="h-6 w-6 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center text-[10px] font-semibold text-primary-foreground shrink-0">
+              {author ? getInitials(author) : "?"}
             </div>
-          )}
+            {author && (
+              <span className="text-xs font-medium text-white/90 truncate">
+                {authorUrl ? (
+                  <a
+                    href={authorUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="pointer-events-auto hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    {author}
+                  </a>
+                ) : (
+                  author
+                )}
+              </span>
+            )}
+          </div>
 
-          {/* Resolution Badge */}
-          {resolution && (
-            <div className="absolute top-2 left-2">
-              <Badge className="bg-green-500 text-white text-xs">
+          <div className="flex flex-col items-end gap-1.5">
+            {resolution && (
+              <Badge className="bg-emerald-500/90 text-white border-0 text-[10px] font-semibold px-2 py-0.5">
                 {resolution}
               </Badge>
-            </div>
-          )}
+            )}
+          </div>
+        </div>
 
-          {/* Play/Pause Button */}
+        {/* Center play */}
+        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
           <motion.button
-            whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
-            onClick={handlePlayToggle}
-            className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 p-3 rounded-full bg-white/90 hover:bg-white transition-all duration-300"
+            type="button"
+            onClick={togglePlay}
+            className="p-4 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-white shadow-control hover:bg-white/25 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            aria-label={isPlaying ? "Pause preview" : "Play preview"}
           >
-            <Play className={`h-6 w-6 ${isPlaying ? "hidden" : "block"}`} />
-            <div className={`h-6 w-6 ${isPlaying ? "block" : "hidden"} flex items-center justify-center`}>
-              <div className="h-4 w-1 bg-gray-800 mr-1" />
-              <div className="h-4 w-1 bg-gray-800" />
-            </div>
+            {isPlaying ? (
+              <Pause className="h-6 w-6 fill-current" />
+            ) : (
+              <Play className="h-6 w-6 fill-current ml-0.5" />
+            )}
           </motion.button>
+        </div>
 
-          {/* Mute/Unmute Button */}
+        {/* Bottom controls */}
+        <div className="absolute bottom-0 left-0 right-0 p-3 flex items-end justify-between gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+          <div className="flex items-center gap-2">
+            {onLike && (
+              <motion.button
+                whileTap={{ scale: 0.86 }}
+                type="button"
+                onClick={onLike}
+                className={`p-2.5 rounded-full shadow-control transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  isLiked
+                    ? "bg-gradient-to-br from-rose-500 to-red-600 text-white"
+                    : "bg-black/40 text-white/90 hover:bg-black/60"
+                }`}
+                aria-label={isLiked ? "Unlike" : "Like"}
+                aria-pressed={isLiked}
+              >
+                <Heart className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`} />
+              </motion.button>
+            )}
+            {onDownload && (
+              <motion.button
+                whileTap={{ scale: 0.9 }}
+                type="button"
+                onClick={onDownload}
+                className="p-2.5 rounded-full bg-black/40 text-white/90 hover:bg-black/60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label="Download"
+              >
+                <Download className="h-4 w-4" />
+              </motion.button>
+            )}
+          </div>
+
           {videoUrl && isHovered && (
             <motion.button
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              whileHover={{ scale: 1.1 }}
               whileTap={{ scale: 0.9 }}
+              type="button"
               onClick={() => setIsMuted(!isMuted)}
-              className="absolute top-2 right-2 p-2 rounded-full bg-white/90 hover:bg-white transition-all duration-300"
+              className="p-2.5 rounded-full bg-black/40 text-white/90 hover:bg-black/60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={isMuted ? "Unmute" : "Mute"}
             >
-              {isMuted ? (
-                <VolumeX className="h-4 w-4 text-gray-700" />
-              ) : (
-                <Volume2 className="h-4 w-4 text-gray-700" />
-              )}
+              {isMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
             </motion.button>
           )}
 
-          {/* Like Button */}
-          <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={onLike}
-            className={`absolute bottom-2 left-2 p-2 rounded-full transition-colors ${
-              isLiked
-                ? "bg-red-500 text-white"
-                : "bg-white/90 text-gray-700 hover:bg-white"
-            }`}
-          >
-            <Heart className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`} />
-          </motion.button>
-
-          {/* Download Button */}
-          {onDownload && isHovered && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 10 }}
-              className="absolute bottom-4 right-4"
-            >
-              <Button
-                size="sm"
-                onClick={onDownload}
-                className="bg-blue-500 hover:bg-blue-600 text-white"
-              >
-                <Download className="h-4 w-4 mr-1" />
-                Download
-              </Button>
-            </motion.div>
+          {typeof duration === "number" && duration > 0 && (
+            <Badge className="bg-black/60 text-white border-0 text-xs font-medium px-2 py-1">
+              {formatDuration(duration)}
+            </Badge>
           )}
         </div>
+      </div>
 
-        <CardContent className="p-4">
-          {/* Title */}
-          <h3 className="font-semibold text-gray-900 mb-2 line-clamp-2 group-hover:text-blue-600 transition-colors">
-            {title}
-          </h3>
+      {/* Body */}
+      <div className="p-4 space-y-2.5">
+        <h3 className="font-semibold text-sm leading-snug line-clamp-2 group-hover:text-primary transition-colors">
+          {title}
+        </h3>
 
-          {/* Author */}
-          {author && (
-            <div className="flex items-center gap-2 mb-3">
-              <span className="text-sm text-gray-600">by</span>
-              <span className="text-sm text-gray-700">{author}</span>
-            </div>
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          {typeof views === "number" && views > 0 && (
+            <span className="flex items-center gap-1">
+              <Play className="h-3 w-3" />
+              {formatCompactNumber(views)}
+            </span>
           )}
-
-          {/* Stats */}
-          <div className="flex items-center gap-4 text-sm text-gray-500">
-            {views && (
-              <div className="flex items-center gap-1">
-                <span className="text-blue-500">▶</span>
-                <span>{formatNumber(views)}</span>
-              </div>
-            )}
-            {likes && (
-              <div className="flex items-center gap-1">
-                <Heart className="h-3 w-3" />
-                <span>{formatNumber(likes)}</span>
-              </div>
-            )}
-            {downloads && (
-              <div className="flex items-center gap-1">
-                <Download className="h-3 w-3" />
-                <span>{formatNumber(downloads)}</span>
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-    </motion.div>
+          {typeof likes === "number" && likes > 0 && (
+            <span className="flex items-center gap-1">
+              <Heart className="h-3 w-3" />
+              {formatCompactNumber(likes)}
+            </span>
+          )}
+          {typeof downloads === "number" && downloads > 0 && (
+            <span className="flex items-center gap-1">
+              <Download className="h-3 w-3" />
+              {formatCompactNumber(downloads)}
+            </span>
+          )}
+        </div>
+      </div>
+    </motion.article>
   );
 };

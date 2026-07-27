@@ -29,6 +29,7 @@ export interface PixabayVideo {
   pageURL: string;
   type: string;
   tags: string;
+  picture_id?: string;
   duration: number;
   videos: {
     large: {

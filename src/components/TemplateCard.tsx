@@ -1,8 +1,7 @@
 import { motion } from "framer-motion";
-import { Star, GitFork, ExternalLink, Heart, Download } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Star, GitFork, ExternalLink, Heart } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { formatCompactNumber, formatRelativeDate } from "@/utils/formatters";
 
 interface TemplateCardProps {
   id: string | number;
@@ -24,8 +23,20 @@ interface TemplateCardProps {
   className?: string;
 }
 
+const languageGradients: Record<string, string> = {
+  JavaScript: "from-yellow-500 to-amber-400",
+  TypeScript: "from-blue-500 to-cyan-400",
+  React: "from-cyan-500 to-blue-400",
+  Vue: "from-emerald-500 to-green-400",
+  Angular: "from-red-500 to-rose-400",
+  HTML: "from-orange-500 to-amber-400",
+  CSS: "from-purple-500 to-violet-400",
+  Python: "from-blue-600 to-indigo-400",
+  Next: "from-slate-700 to-slate-500",
+  Nuxt: "from-green-600 to-emerald-400",
+};
+
 export const TemplateCard = ({
-  id,
   name,
   fullName,
   description,
@@ -40,157 +51,120 @@ export const TemplateCard = ({
   isLiked = false,
   className = "",
 }: TemplateCardProps) => {
-  const formatNumber = (num: number) => {
-    if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`;
-    if (num >= 1000) return `${(num / 1000).toFixed(1)}K`;
-    return num.toString();
-  };
-
-  const getLanguageColor = (lang: string) => {
-    const colors: Record<string, string> = {
-      JavaScript: "bg-yellow-500",
-      TypeScript: "bg-blue-500",
-      React: "bg-cyan-500",
-      Vue: "bg-green-500",
-      Angular: "bg-red-500",
-      HTML: "bg-orange-500",
-      CSS: "bg-purple-500",
-      Python: "bg-blue-600",
-      Next: "bg-gray-900",
-      Nuxt: "bg-green-600",
-      default: "bg-gray-500",
-    };
-    return colors[lang] || colors.default;
-  };
-
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffTime = Math.abs(now.getTime() - date.getTime());
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    
-    if (diffDays === 1) return "Updated yesterday";
-    if (diffDays < 7) return `Updated ${diffDays} days ago`;
-    if (diffDays < 30) return `Updated ${Math.floor(diffDays / 7)} weeks ago`;
-    if (diffDays < 365) return `Updated ${Math.floor(diffDays / 30)} months ago`;
-    return `Updated ${Math.floor(diffDays / 365)} years ago`;
-  };
+  const langStyle = languageGradients[language] || "from-slate-500 to-slate-400";
 
   return (
-    <motion.div
-      whileHover={{ y: -4, scale: 1.02 }}
-      whileTap={{ scale: 0.98 }}
-      transition={{ type: "spring", stiffness: 300, damping: 30 }}
-      className={`group cursor-pointer ${className}`}
+    <motion.article
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      whileHover={{ y: -6 }}
+      transition={{ type: "spring", stiffness: 320, damping: 28 }}
+      className={`group relative rounded-3xl bg-card text-card-foreground shadow-soft hover:shadow-glow transition-shadow duration-300 overflow-hidden border border-white/5 ${className}`}
+      aria-label={`${name} by ${owner.login}`}
     >
-      <Card className="overflow-hidden border-0 shadow-lg hover:shadow-2xl transition-shadow duration-300">
-        <CardContent className="p-0">
-          {/* Header with Avatar and Language */}
-          <div className="p-4 bg-gradient-to-r from-gray-50 to-gray-100">
-            <div className="flex items-start justify-between mb-3">
-              <div className="flex items-center gap-3">
-                <img
-                  src={owner.avatarUrl}
-                  alt={owner.login}
-                  className="w-10 h-10 rounded-full"
-                />
-                <div>
-                  <h3 className="font-semibold text-gray-900 group-hover:text-blue-600 transition-colors line-clamp-1">
-                    {name}
-                  </h3>
-                  <p className="text-sm text-gray-600">{owner.login}</p>
-                </div>
-              </div>
-              
-              <Badge className={`${getLanguageColor(language)} text-white text-xs`}>
-                {language}
-              </Badge>
+      <div className="p-5 space-y-4">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <img
+              src={owner.avatarUrl}
+              alt={owner.login}
+              loading="lazy"
+              className="h-10 w-10 rounded-full ring-2 ring-white/10 object-cover"
+            />
+            <div className="min-w-0">
+              <h3 className="font-semibold text-sm leading-snug line-clamp-1 group-hover:text-primary transition-colors">
+                {name}
+              </h3>
+              <p className="text-xs text-muted-foreground truncate">{owner.login}</p>
             </div>
+          </div>
 
-            {/* Description */}
-            <p className="text-sm text-gray-700 line-clamp-2 mb-3">
-              {description}
-            </p>
+          <Badge className={`bg-gradient-to-r ${langStyle} text-white border-0 text-[10px] font-semibold px-2 py-0.5 shrink-0`}>
+            {language}
+          </Badge>
+        </div>
 
-            {/* Topics */}
-            {topics.length > 0 && (
-              <div className="flex flex-wrap gap-1 mb-3">
-                {topics.slice(0, 3).map((topic) => (
-                  <Badge
-                    key={topic}
-                    variant="secondary"
-                    className="text-xs px-2 py-0.5"
-                  >
-                    {topic}
-                  </Badge>
-                ))}
-                {topics.length > 3 && (
-                  <Badge variant="secondary" className="text-xs px-2 py-0.5">
-                    +{topics.length - 3}
-                  </Badge>
-                )}
-              </div>
+        {/* Description */}
+        <p className="text-sm text-muted-foreground line-clamp-3 leading-relaxed min-h-[3.5rem]">
+          {description}
+        </p>
+
+        {/* Topics */}
+        {topics.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {topics.slice(0, 3).map((topic) => (
+              <span
+                key={topic}
+                className="inline-flex items-center rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+              >
+                {topic}
+              </span>
+            ))}
+            {topics.length > 3 && (
+              <span className="inline-flex items-center rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                +{topics.length - 3}
+              </span>
             )}
           </div>
+        )}
 
-          {/* Stats and Actions */}
-          <div className="p-4 bg-white">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-4">
-                <div className="flex items-center gap-1 text-sm text-gray-600">
-                  <Star className="h-4 w-4 text-yellow-500 fill-current" />
-                  <span>{formatNumber(stars)}</span>
-                </div>
-                
-                <div className="flex items-center gap-1 text-sm text-gray-600">
-                  <GitFork className="h-4 w-4 text-blue-500" />
-                  <span>{formatNumber(Math.floor(stars * 0.3))}</span>
-                </div>
-              </div>
-
-              <span className="text-xs text-gray-500">
-                {formatDate(updatedAt)}
-              </span>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                className="flex-1"
-                onClick={() => window.open(htmlUrl, "_blank")}
-              >
-                <ExternalLink className="h-4 w-4 mr-2" />
-                View Repository
-              </Button>
-
-              {onPreview && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={onPreview}
-                >
-                  Preview
-                </Button>
-              )}
-
-              <motion.button
-                whileHover={{ scale: 1.1 }}
-                whileTap={{ scale: 0.9 }}
-                onClick={onLike}
-                className={`p-2 rounded-lg transition-colors ${
-                  isLiked
-                    ? "bg-red-500 text-white"
-                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                }`}
-              >
-                <Heart className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`} />
-              </motion.button>
-            </div>
+        {/* Stats */}
+        <div className="flex items-center justify-between text-xs text-muted-foreground">
+          <div className="flex items-center gap-4">
+            <span className="flex items-center gap-1">
+              <Star className="h-3.5 w-3.5 text-yellow-500 fill-current" />
+              {formatCompactNumber(stars)}
+            </span>
+            <span className="flex items-center gap-1">
+              <GitFork className="h-3.5 w-3.5 text-primary" />
+              {formatCompactNumber(Math.floor(stars * 0.3))}
+            </span>
           </div>
-        </CardContent>
-      </Card>
-    </motion.div>
+          <span>{formatRelativeDate(updatedAt)}</span>
+        </div>
+      </div>
+
+      {/* Actions */}
+      <div className="p-5 pt-0 flex items-center gap-2">
+        <motion.button
+          whileTap={{ scale: 0.95 }}
+          type="button"
+          onClick={() => window.open(htmlUrl, "_blank")}
+          className="flex-1 flex items-center justify-center gap-1.5 rounded-xl glass px-3 py-2 text-xs font-semibold text-card-foreground hover:bg-white/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <ExternalLink className="h-3.5 w-3.5" />
+          Repository
+        </motion.button>
+
+        {onPreview && (
+          <motion.button
+            whileTap={{ scale: 0.95 }}
+            type="button"
+            onClick={onPreview}
+            className="flex-1 rounded-xl bg-primary/90 hover:bg-primary text-primary-foreground px-3 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Preview
+          </motion.button>
+        )}
+
+        {onLike && (
+          <motion.button
+            whileTap={{ scale: 0.86 }}
+            type="button"
+            onClick={onLike}
+            className={`p-2.5 rounded-xl shadow-control transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              isLiked
+                ? "bg-gradient-to-br from-rose-500 to-red-600 text-white"
+                : "bg-muted text-muted-foreground hover:bg-white/10"
+            }`}
+            aria-label={isLiked ? "Unlike" : "Like"}
+            aria-pressed={isLiked}
+          >
+            <Heart className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`} />
+          </motion.button>
+        )}
+      </div>
+    </motion.article>
   );
 };

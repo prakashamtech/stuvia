@@ -1,7 +1,9 @@
 const PEXELS_API_KEY = import.meta.env.VITE_PEXELS_API_KEY || 'your_pexels_api_key';
 
+import type { ContentRating } from "@/utils/contentFilter";
+
 export interface PexelsImage {
-  id: number;
+  id: number | string;
   width: number;
   height: number;
   url: string;
@@ -20,10 +22,14 @@ export interface PexelsImage {
     tiny: string;
   };
   alt: string;
+  title?: string;
+  tags?: string;
+  description?: string;
+  contentRating?: ContentRating;
 }
 
 export interface PexelsVideo {
-  id: number;
+  id: number | string;
   width: number;
   height: number;
   url: string;
@@ -48,6 +54,10 @@ export interface PexelsVideo {
     picture: string;
     nr: number;
   }[];
+  title?: string;
+  tags?: string;
+  description?: string;
+  contentRating?: ContentRating;
 }
 
 export const searchImages = async (query: string = "", page: number = 1, perPage: number = 20) => {

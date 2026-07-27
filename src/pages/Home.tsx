@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import Navigation from "@/components/Navigation";
@@ -13,6 +13,7 @@ import { useImages } from "@/hooks/useImages";
 import { useVideos } from "@/hooks/useVideos";
 import { useMusic } from "@/hooks/useMusic";
 import { useTrendingTemplates } from "@/hooks/useTemplates";
+import { shuffleArray, getSessionSeed } from "@/utils/randomFeed";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, TrendingUp } from "lucide-react";
 
@@ -20,9 +21,12 @@ const Home = () => {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Fetch trending content for each category
-  const { data: popularImages, isLoading: imagesLoading } = useImages({ page: 1, perPage: 4 });
-  const { data: popularVideos, isLoading: videosLoading } = useVideos({ page: 1, perPage: 4 });
+  // A fresh seed on every page load gives the home feed a different order each visit.
+  const [sessionSeed] = useState(() => getSessionSeed());
+
+  // Fetch a larger pool so we can filter and shuffle while still displaying 4 items.
+  const { data: popularImages, isLoading: imagesLoading } = useImages({ page: 1, perPage: 12 });
+  const { data: popularVideos, isLoading: videosLoading } = useVideos({ page: 1, perPage: 12 });
   const { data: popularMusic, isLoading: musicLoading } = useMusic({ page: 1, perPage: 4 });
   const { data: trendingTemplates, isLoading: templatesLoading } = useTrendingTemplates(1);
 
@@ -35,6 +39,16 @@ const Home = () => {
   const handleCategoryClick = (category: string) => {
     navigate(`/${category}`);
   };
+
+  const displayImages = useMemo(() => {
+    const photos = popularImages?.photos || [];
+    return shuffleArray(photos, sessionSeed).slice(0, 4);
+  }, [popularImages, sessionSeed]);
+
+  const displayVideos = useMemo(() => {
+    const videos = popularVideos?.videos || [];
+    return shuffleArray(videos, sessionSeed + 1).slice(0, 4);
+  }, [popularVideos, sessionSeed]);
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -123,7 +137,7 @@ const Home = () => {
             <LoadingSkeleton type="card" count={4} />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {popularImages?.photos?.slice(0, 4).map((image) => (
+              {displayImages.map((image) => (
                 <AssetCard
                   key={image.id}
                   id={image.id}
@@ -174,7 +188,7 @@ const Home = () => {
             <LoadingSkeleton type="card" count={4} />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {popularVideos?.videos?.slice(0, 4).map((video) => (
+              {displayVideos.map((video) => (
                 <VideoCard
                   key={video.id}
                   id={video.id}

@@ -1,5 +1,5 @@
 import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
-import { searchMusic, getPopularMusic, getMusicByGenre, getMusicGenres, JamendoTrack } from "@/services/jamendo";
+import { searchMusic, getPopularMusic, getMusicByGenre, getMusicGenres } from "@/services/music";
 
 interface UseMusicOptions {
   query?: string;

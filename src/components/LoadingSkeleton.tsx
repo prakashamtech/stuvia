@@ -13,27 +13,32 @@ export const LoadingSkeleton = ({
   className = "",
 }: LoadingSkeletonProps) => {
   const renderCardSkeleton = () => (
-    <div className="border-0 shadow-lg rounded-xl overflow-hidden">
-      <Skeleton className="aspect-video w-full" />
+    <div className="rounded-3xl bg-card border border-white/5 shadow-soft overflow-hidden">
+      <Skeleton className="aspect-[4/5] w-full rounded-none shimmer" />
       <div className="p-4 space-y-3">
-        <Skeleton className="h-6 w-3/4" />
-        <Skeleton className="h-4 w-1/2" />
-        <div className="flex gap-2">
-          <Skeleton className="h-6 w-16 rounded-full" />
-          <Skeleton className="h-6 w-16 rounded-full" />
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-8 w-8 rounded-full shrink-0" />
+          <div className="space-y-2 flex-1">
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-3 w-1/2" />
+          </div>
+        </div>
+        <div className="flex gap-1.5">
+          <Skeleton className="h-5 w-14 rounded-md" />
+          <Skeleton className="h-5 w-14 rounded-md" />
         </div>
       </div>
     </div>
   );
 
   const renderListSkeleton = () => (
-    <div className="flex items-center space-x-4 p-4 border rounded-lg">
+    <div className="flex items-center space-x-4 p-4 rounded-2xl bg-card border border-white/5 shadow-soft">
       <Skeleton className="h-12 w-12 rounded-full" />
       <div className="space-y-2 flex-1">
         <Skeleton className="h-4 w-3/4" />
         <Skeleton className="h-3 w-1/2" />
       </div>
-      <Skeleton className="h-8 w-20" />
+      <Skeleton className="h-8 w-20 rounded-lg" />
     </div>
   );
 
@@ -41,8 +46,8 @@ export const LoadingSkeleton = ({
     <div className="text-center space-y-6">
       <Skeleton className="h-8 w-48 mx-auto rounded-full" />
       <div className="space-y-2">
-        <Skeleton className="h-16 w-3/4 mx-auto" />
-        <Skeleton className="h-8 w-1/2 mx-auto" />
+        <Skeleton className="h-16 w-3/4 mx-auto rounded-2xl" />
+        <Skeleton className="h-8 w-1/2 mx-auto rounded-xl" />
       </div>
       <Skeleton className="h-16 w-full max-w-2xl mx-auto rounded-2xl" />
       <div className="flex justify-center gap-4">
@@ -53,12 +58,12 @@ export const LoadingSkeleton = ({
   );
 
   const renderCategorySkeleton = () => (
-    <div className="border-0 shadow-lg rounded-xl overflow-hidden">
-      <Skeleton className="h-32 w-full" />
+    <div className="rounded-3xl bg-card border border-white/5 shadow-soft overflow-hidden">
+      <Skeleton className="h-32 w-full rounded-none shimmer" />
       <div className="p-4 space-y-3">
-        <Skeleton className="h-6 w-1/2" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-16" />
+        <Skeleton className="h-5 w-1/2" />
+        <Skeleton className="h-3 w-full" />
+        <Skeleton className="h-3 w-16" />
       </div>
     </div>
   );
@@ -81,20 +86,21 @@ export const LoadingSkeleton = ({
     visible: {
       opacity: 1,
       transition: {
-        staggerChildren: 0.1,
+        staggerChildren: 0.08,
       },
     },
   };
 
   const itemVariants = {
-    hidden: { opacity: 0, y: 20 },
+    hidden: { opacity: 0, y: 16, scale: 0.98 },
     visible: {
       opacity: 1,
       y: 0,
+      scale: 1,
       transition: {
         type: "spring" as const,
-        stiffness: 300,
-        damping: 30,
+        stiffness: 320,
+        damping: 28,
       },
     },
   };

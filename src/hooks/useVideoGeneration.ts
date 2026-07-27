@@ -4,7 +4,8 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { generateVideo, downloadVideo, getHistory, clearHistory, deleteFromHistory, updateHistoryItem, SUPPORTED_VIDEO_MODELS } from '../services/videoGeneration';
+import { generateVideo, downloadVideo, getHistory, clearHistory, deleteFromHistory, updateHistoryItem, saveToHistory } from '../services/ai/video';
+import { SUPPORTED_VIDEO_MODELS } from '../services/videoGeneration';
 import { debugLogger } from '../utils/debugUtils';
 import { validateEnvironmentVariables, getApiKeys } from '../utils/envValidation';
 
@@ -30,7 +31,6 @@ export function useGenerateVideo() {
         duration: variables.duration,
         fps: variables.fps,
         motion_strength: variables.motion_strength,
-        model: variables.model || 'stability-ai/stable-video-diffusion',
         imageSize: variables.image?.size,
       });
     },
@@ -39,14 +39,11 @@ export function useGenerateVideo() {
         success: data.success,
         hasVideo: !!data.video_url,
         generationTime: data.generation_time,
-        model: data.model_used,
-        predictionId: data.prediction_id,
       });
 
       if (data.success && data.video_url) {
         // Save to history
         try {
-          const { saveToHistory } = require('../services/videoGeneration');
           saveToHistory(variables, data);
         } catch (error) {
           console.warn('Failed to save to history:', error);
@@ -60,7 +57,6 @@ export function useGenerateVideo() {
       console.error('❌ Video generation mutation failed:', {
         error: error.message,
         prompt: variables.prompt,
-        model: variables.model,
       });
 
       // Generate debug report

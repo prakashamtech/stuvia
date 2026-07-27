@@ -74,6 +74,7 @@ export const SUPPORTED_MODELS = {
 } as const;
 
 const DEFAULT_MODEL = 'black-forest-labs/FLUX.1-dev';
+const FALLBACK_MODEL = 'stabilityai/stable-diffusion-xl-base-1.0';
 const DEFAULT_WIDTH = 1024;
 const DEFAULT_HEIGHT = 1024;
 const DEFAULT_STEPS = 4;
@@ -136,8 +137,8 @@ function validateRequest(request: ImageGenerationRequest): void {
 /**
  * Build request payload for Hugging Face API
  */
-function buildRequestPayload(request: ImageGenerationRequest): { inputs: string; parameters?: any } {
-  const model = request.model || DEFAULT_MODEL;
+function buildRequestPayload(request: ImageGenerationRequest, modelOverride?: string): { inputs: string; parameters?: any } {
+  const model = modelOverride || request.model || DEFAULT_MODEL;
   const modelConfig = SUPPORTED_MODELS[model];
 
   const payload: { inputs: string; parameters?: any } = {
@@ -178,7 +179,7 @@ function buildRequestPayload(request: ImageGenerationRequest): { inputs: string;
 /**
  * Handle API response
  */
-async function handleResponse(response: Response, model: string): Promise<ImageGenerationResponse> {
+async function handleResponse(response: Response, model: string, modelsToTry?: string[]): Promise<ImageGenerationResponse> {
   const contentType = response.headers.get('content-type');
   const startTime = Date.now();
 
@@ -212,6 +213,13 @@ async function handleResponse(response: Response, model: string): Promise<ImageG
         throw new ImageGenerationError(
           'Invalid Hugging Face API key. Please check your VITE_HUGGINGFACE_API_KEY environment variable.',
           'INVALID_API_KEY',
+          response.status,
+          errorData
+        );
+      case 403:
+        throw new ImageGenerationError(
+          'Access to this model is restricted. Please accept the model license or try another model.',
+          'FORBIDDEN_MODEL',
           response.status,
           errorData
         );
@@ -316,11 +324,11 @@ async function handleResponse(response: Response, model: string): Promise<ImageG
  */
 export async function generateImage(request: ImageGenerationRequest): Promise<ImageGenerationResponse> {
   const startTime = Date.now();
-  const model = request.model || DEFAULT_MODEL;
+  const modelsToTry = request.model ? [request.model] : [DEFAULT_MODEL, FALLBACK_MODEL];
   
   console.log('🎨 Starting Image Generation:', {
     prompt: request.prompt.substring(0, 100) + (request.prompt.length > 100 ? '...' : ''),
-    model,
+    model: modelsToTry[0],
     steps: request.steps,
     guidance_scale: request.guidance_scale,
   });
@@ -330,20 +338,21 @@ export async function generateImage(request: ImageGenerationRequest): Promise<Im
     validateRequest(request);
 
     // Get API key
-    const apiKey = import.meta.env.VITE_HUGGINGFACE_API_KEY;
+    const apiKey = import.meta.env.VITE_HUGGINGFACE_API_KEY || import.meta.env.VITE_HF_API_KEY;
     
     if (!apiKey) {
       throw new ImageGenerationError(
-        'Hugging Face API key not configured. Please set VITE_HUGGINGFACE_API_KEY in your .env file.',
+        'Hugging Face API key not configured. Please set VITE_HUGGINGFACE_API_KEY or VITE_HF_API_KEY in your .env file.',
         'MISSING_API_KEY'
       );
     }
 
     // Build request payload
+    const currentModel = modelsToTry[0];
     const payload = buildRequestPayload(request);
     
     console.log('📤 Request Payload:', {
-      model,
+      model: currentModel,
       payload: {
         inputs: payload.inputs.substring(0, 100) + (payload.inputs.length > 100 ? '...' : ''),
         parameters: payload.parameters,
@@ -355,14 +364,14 @@ export async function generateImage(request: ImageGenerationRequest): Promise<Im
     
     for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
       try {
-        console.log(`🔄 Attempt ${attempt}/${MAX_RETRIES} for model: ${model}`);
+        console.log(`🔄 Attempt ${attempt}/${MAX_RETRIES} for model: ${currentModel}`);
         
         // Create AbortController for timeout
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
 
         const response = await fetch(
-          `https://api-inference.huggingface.co/models/${model}`,
+          `https://api-inference.huggingface.co/models/${currentModel}`,
           {
             method: 'POST',
             headers: {
@@ -377,7 +386,7 @@ export async function generateImage(request: ImageGenerationRequest): Promise<Im
         clearTimeout(timeoutId);
 
         // Handle response
-        const result = await handleResponse(response, model);
+        const result = await handleResponse(response, currentModel, modelsToTry);
         
         console.log('✅ Image Generation Success:', {
           model: result.model_used,
@@ -430,7 +439,7 @@ export async function generateImage(request: ImageGenerationRequest): Promise<Im
       error: error instanceof Error ? error.message : 'Unknown error',
       code: (error as ImageGenerationError).code,
       generationTime,
-      model,
+      model: modelsToTry[0],
     });
 
     if (error instanceof ImageGenerationError) {

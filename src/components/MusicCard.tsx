@@ -1,10 +1,10 @@
 import { useState, useRef } from "react";
 import { motion } from "framer-motion";
 import { Play, Pause, Download, Heart, Volume2, VolumeX } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Slider } from "@/components/ui/slider";
+import { formatCompactNumber, formatDuration, getInitials } from "@/utils/formatters";
 
 interface MusicCardProps {
   id: string | number;
@@ -23,7 +23,6 @@ interface MusicCardProps {
 }
 
 export const MusicCard = ({
-  id,
   title,
   artist,
   albumImage,
@@ -41,29 +40,16 @@ export const MusicCard = ({
   const [isMuted, setIsMuted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [volume, setVolume] = useState(0.7);
+  const [imageLoaded, setImageLoaded] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
-
-  const formatDuration = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, "0")}`;
-  };
-
-  const formatNumber = (num: number) => {
-    if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`;
-    if (num >= 1000) return `${(num / 1000).toFixed(1)}K`;
-    return num.toString();
-  };
 
   const handlePlayPause = () => {
     if (!audioRef.current || !audioUrl) return;
-
     if (isPlaying) {
       audioRef.current.pause();
     } else {
-      audioRef.current.play();
+      audioRef.current.play().catch(() => {});
     }
-    setIsPlaying(!isPlaying);
   };
 
   const handleMuteToggle = () => {
@@ -95,183 +81,185 @@ export const MusicCard = ({
   };
 
   return (
-    <motion.div
-      whileHover={{ y: -4, scale: 1.02 }}
-      whileTap={{ scale: 0.98 }}
-      transition={{ type: "spring", stiffness: 300, damping: 30 }}
-      className={`group cursor-pointer ${className}`}
+    <motion.article
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      whileHover={{ y: -6 }}
+      transition={{ type: "spring", stiffness: 320, damping: 28 }}
+      className={`group relative rounded-3xl bg-card text-card-foreground shadow-soft hover:shadow-glow transition-shadow duration-300 overflow-hidden border border-white/5 ${className}`}
+      aria-label={`${title} by ${artist}`}
     >
-      <Card className="overflow-hidden border-0 shadow-lg hover:shadow-2xl transition-shadow duration-300">
-        <CardContent className="p-0">
-          {/* Album Cover and Audio Player */}
-          <div className="relative">
-            <div className="aspect-square overflow-hidden bg-gray-100">
-              <img
-                src={albumImage}
-                alt={`${title} by ${artist}`}
-                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
-              />
+      {/* Album cover */}
+      <div className="relative aspect-square overflow-hidden bg-muted">
+        {!imageLoaded && <Skeleton className="absolute inset-0 rounded-none shimmer" />}
+        <motion.img
+          src={albumImage}
+          alt={`${title} by ${artist}`}
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setImageLoaded(true)}
+          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-110"
+          initial={{ opacity: 0, scale: 1.05 }}
+          animate={{ opacity: imageLoaded ? 1 : 0, scale: imageLoaded ? 1 : 1.05 }}
+          transition={{ duration: 0.5 }}
+        />
 
-              {/* Play/Pause Overlay */}
-              <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                <motion.button
-                  whileHover={{ scale: 1.1 }}
-                  whileTap={{ scale: 0.9 }}
-                  onClick={handlePlayPause}
-                  className="p-4 rounded-full bg-white/90 hover:bg-white transition-all duration-300"
-                >
-                  {isPlaying ? (
-                    <Pause className="h-8 w-8 text-gray-800" />
-                  ) : (
-                    <Play className="h-8 w-8 text-gray-800 ml-1" />
-                  )}
-                </motion.button>
-              </div>
+        {/* Center play overlay */}
+        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-black/30">
+          <motion.button
+            whileTap={{ scale: 0.9 }}
+            type="button"
+            onClick={handlePlayPause}
+            className="p-4 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-white shadow-control hover:bg-white/25 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            aria-label={isPlaying ? "Pause" : "Play"}
+          >
+            {isPlaying ? (
+              <Pause className="h-7 w-7 fill-current" />
+            ) : (
+              <Play className="h-7 w-7 fill-current ml-0.5" />
+            )}
+          </motion.button>
+        </div>
 
-              {/* Like Button */}
+        {/* Like */}
+        {onLike && (
+          <motion.button
+            whileTap={{ scale: 0.86 }}
+            type="button"
+            onClick={onLike}
+            className={`absolute top-3 right-3 z-10 p-2.5 rounded-full shadow-control transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              isLiked
+                ? "bg-gradient-to-br from-rose-500 to-red-600 text-white"
+                : "bg-black/40 text-white/90 hover:bg-black/60"
+            }`}
+            aria-label={isLiked ? "Unlike" : "Like"}
+            aria-pressed={isLiked}
+          >
+            <Heart className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`} />
+          </motion.button>
+        )}
+
+        {typeof duration === "number" && duration > 0 && (
+          <Badge className="absolute bottom-3 left-3 bg-black/60 text-white border-0 text-xs font-medium px-2 py-1">
+            {formatDuration(duration)}
+          </Badge>
+        )}
+      </div>
+
+      {/* Glass player controls */}
+      {audioUrl && (
+        <div className="glass-strong p-3 space-y-2 border-t-0">
+          <div className="space-y-1">
+            <Slider
+              value={[currentTime]}
+              max={duration || 100}
+              step={1}
+              onValueChange={handleSeek}
+              className="w-full"
+            />
+            <div className="flex justify-between text-[10px] text-muted-foreground font-medium">
+              <span>{formatDuration(currentTime)}</span>
+              <span>{duration ? formatDuration(duration) : "0:00"}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1">
               <motion.button
-                whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.9 }}
-                onClick={onLike}
-                className={`absolute top-3 right-3 p-2 rounded-full transition-colors ${
-                  isLiked
-                    ? "bg-red-500 text-white"
-                    : "bg-white/90 text-gray-700 hover:bg-white"
-                }`}
+                type="button"
+                onClick={handlePlayPause}
+                className="p-2 rounded-full hover:bg-white/10 text-card-foreground transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                aria-label={isPlaying ? "Pause" : "Play"}
               >
-                <Heart className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`} />
+                {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
               </motion.button>
 
-              {/* Duration Badge */}
-              {duration && (
-                <div className="absolute bottom-3 left-3">
-                  <Badge className="bg-black/70 text-white text-xs">
-                    {formatDuration(duration)}
-                  </Badge>
-                </div>
-              )}
+              <motion.button
+                whileTap={{ scale: 0.9 }}
+                type="button"
+                onClick={handleMuteToggle}
+                className="p-2 rounded-full hover:bg-white/10 text-card-foreground transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                aria-label={isMuted ? "Unmute" : "Mute"}
+              >
+                {isMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+              </motion.button>
+
+              <div className="w-20 px-1">
+                <Slider
+                  value={[volume]}
+                  max={1}
+                  step={0.1}
+                  onValueChange={handleVolumeChange}
+                  className="w-full"
+                />
+              </div>
             </div>
 
-            {/* Audio Controls */}
-            {audioUrl && (
-              <div className="p-4 bg-gradient-to-r from-purple-50 to-blue-50">
-                {/* Progress Bar */}
-                <div className="mb-3">
-                  <Slider
-                    value={[currentTime]}
-                    max={duration || 100}
-                    step={1}
-                    onValueChange={handleSeek}
-                    className="w-full"
-                  />
-                  <div className="flex justify-between text-xs text-gray-500 mt-1">
-                    <span>{formatDuration(currentTime)}</span>
-                    <span>{duration ? formatDuration(duration) : "0:00"}</span>
-                  </div>
-                </div>
-
-                {/* Control Buttons */}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={handlePlayPause}
-                      className="p-2"
-                    >
-                      {isPlaying ? (
-                        <Pause className="h-4 w-4" />
-                      ) : (
-                        <Play className="h-4 w-4" />
-                      )}
-                    </Button>
-
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={handleMuteToggle}
-                      className="p-2"
-                    >
-                      {isMuted ? (
-                        <VolumeX className="h-4 w-4" />
-                      ) : (
-                        <Volume2 className="h-4 w-4" />
-                      )}
-                    </Button>
-
-                    <div className="w-20">
-                      <Slider
-                        value={[volume]}
-                        max={1}
-                        step={0.1}
-                        onValueChange={handleVolumeChange}
-                        className="w-full"
-                      />
-                    </div>
-                  </div>
-
-                  {onDownload && (
-                    <Button
-                      size="sm"
-                      onClick={onDownload}
-                      className="bg-blue-500 hover:bg-blue-600 text-white"
-                    >
-                      <Download className="h-4 w-4 mr-1" />
-                      Download
-                    </Button>
-                  )}
-                </div>
-              </div>
+            {onDownload && (
+              <motion.button
+                whileTap={{ scale: 0.9 }}
+                type="button"
+                onClick={onDownload}
+                className="flex items-center gap-1 rounded-xl bg-primary/90 hover:bg-primary text-primary-foreground px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label="Download"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Download</span>
+              </motion.button>
             )}
           </div>
+        </div>
+      )}
 
-          {/* Track Info */}
-          <div className="p-4">
-            <h3 className="font-semibold text-gray-900 mb-1 line-clamp-1 group-hover:text-blue-600 transition-colors">
+      {/* Info */}
+      <div className="p-4 space-y-2.5">
+        <div className="flex items-start gap-3">
+          <div className="h-9 w-9 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-400 flex items-center justify-center text-xs font-bold text-white shrink-0">
+            {getInitials(artist)}
+          </div>
+          <div className="min-w-0">
+            <h3 className="font-semibold text-sm leading-snug line-clamp-1 group-hover:text-primary transition-colors">
               {title}
             </h3>
-            <p className="text-sm text-gray-600 mb-3">{artist}</p>
-
-            {/* Genres */}
-            {genre.length > 0 && (
-              <div className="flex flex-wrap gap-1 mb-3">
-                {genre.slice(0, 2).map((g) => (
-                  <Badge
-                    key={g}
-                    variant="outline"
-                    className="text-xs px-2 py-0.5"
-                  >
-                    {g}
-                  </Badge>
-                ))}
-                {genre.length > 2 && (
-                  <Badge variant="outline" className="text-xs px-2 py-0.5">
-                    +{genre.length - 2}
-                  </Badge>
-                )}
-              </div>
-            )}
-
-            {/* Stats */}
-            <div className="flex items-center gap-4 text-sm text-gray-500">
-              {likes && (
-                <div className="flex items-center gap-1">
-                  <Heart className="h-3 w-3" />
-                  <span>{formatNumber(likes)}</span>
-                </div>
-              )}
-              {downloads && (
-                <div className="flex items-center gap-1">
-                  <Download className="h-3 w-3" />
-                  <span>{formatNumber(downloads)}</span>
-                </div>
-              )}
-            </div>
+            <p className="text-xs text-muted-foreground truncate">{artist}</p>
           </div>
-        </CardContent>
-      </Card>
+        </div>
 
-      {/* Hidden Audio Element */}
+        {genre.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {genre.slice(0, 2).map((g) => (
+              <span
+                key={g}
+                className="inline-flex items-center rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+              >
+                {g}
+              </span>
+            ))}
+            {genre.length > 2 && (
+              <span className="inline-flex items-center rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                +{genre.length - 2}
+              </span>
+            )}
+          </div>
+        )}
+
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          {typeof likes === "number" && likes > 0 && (
+            <span className="flex items-center gap-1">
+              <Heart className="h-3 w-3" />
+              {formatCompactNumber(likes)}
+            </span>
+          )}
+          {typeof downloads === "number" && downloads > 0 && (
+            <span className="flex items-center gap-1">
+              <Download className="h-3 w-3" />
+              {formatCompactNumber(downloads)}
+            </span>
+          )}
+        </div>
+      </div>
+
       {audioUrl && (
         <audio
           ref={audioRef}
@@ -281,6 +269,6 @@ export const MusicCard = ({
           preload="metadata"
         />
       )}
-    </motion.div>
+    </motion.article>
   );
 };

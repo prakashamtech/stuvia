@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { motion } from "framer-motion";
 import { useSearchParams } from "react-router-dom";
 import Navigation from "@/components/Navigation";
@@ -6,6 +6,8 @@ import { SearchBar } from "@/components/SearchBar";
 import { VideoCard } from "@/components/VideoCard";
 import { LoadingSkeleton } from "@/components/LoadingSkeleton";
 import { useInfiniteVideos } from "@/hooks/useVideos";
+import { shuffleArray, getSessionSeed, dedupeById } from "@/utils/randomFeed";
+import type { PexelsVideo } from "@/services/pexels";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Grid3X3, List, Filter, Download } from "lucide-react";
@@ -18,6 +20,7 @@ const Videos = () => {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [sortBy, setSortBy] = useState("popular");
   const [resolution, setResolution] = useState("all");
+  const [sessionSeed] = useState(() => getSessionSeed());
 
   const {
     data,
@@ -70,7 +73,11 @@ const Videos = () => {
     },
   };
 
-  const allVideos = data?.pages.flatMap((page) => page.videos) || [];
+  const allVideos = useMemo(() => {
+    const pages = (data?.pages ?? []) as { videos: PexelsVideo[] }[];
+    const shuffled = pages.flatMap((page, index) => shuffleArray(page.videos, sessionSeed + index));
+    return dedupeById(shuffled);
+  }, [data, sessionSeed]);
 
   if (error) {
     return (

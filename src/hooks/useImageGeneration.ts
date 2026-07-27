@@ -4,7 +4,8 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { generateImage, downloadImage, getHistory, clearHistory, deleteFromHistory, SUPPORTED_MODELS } from '../services/imageGeneration';
+import { generateImage, downloadImage, getHistory, clearHistory, deleteFromHistory, saveToHistory } from '../services/ai/image';
+import { SUPPORTED_MODELS } from '../services/imageGeneration';
 import { debugLogger } from '../utils/debugUtils';
 import { validateEnvironmentVariables, getApiKeys } from '../utils/envValidation';
 
@@ -35,13 +36,11 @@ export function useGenerateImage() {
         success: data.success,
         imageCount: data.images?.length,
         generationTime: data.generation_time,
-        model: data.model_used,
       });
 
       if (data.success) {
         // Save to history
         try {
-          const { saveToHistory } = require('../services/imageGeneration');
           saveToHistory(variables, data);
         } catch (error) {
           console.warn('Failed to save to history:', error);

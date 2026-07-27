@@ -13,11 +13,13 @@ Create/update your `.env` file in the project root with the correct variable nam
 ```bash
 # Hugging Face API Key (for Image Generation)
 # Get your API key from: https://huggingface.co/settings/tokens
-VITE_HF_API_KEY=hf_your_actual_huggingface_api_key_here
+VITE_HUGGINGFACE_API_KEY=hf_your_actual_huggingface_api_key_here
+# (Legacy support) VITE_HF_API_KEY=hf_your_actual_huggingface_api_key_here
 
 # Replicate API Key (for Video Generation)  
 # Get your API key from: https://replicate.com/account
-VITE_REPLICATE_API_TOKEN=r8_your_actual_replicate_api_key_here
+VITE_REPLICATE_API_KEY=r8_your_actual_replicate_api_key_here
+# (Legacy support) VITE_REPLICATE_API_TOKEN=r8_your_actual_replicate_api_key_here
 
 # ElevenLabs API Key (for Voice Generation)
 # Get your API key from: https://elevenlabs.io/app/settings/api-keys
@@ -28,6 +30,7 @@ VITE_PEXELS_API_KEY=your_pexels_api_key_here
 VITE_PIXABAY_API_KEY=your_pixabay_api_key_here
 VITE_GROQ_API_KEY=your_groq_api_key_here
 VITE_JAMENDO_CLIENT_ID=your_jamendo_client_id_here
+VITE_FREESOUND_CLIENT_ID=your_freesound_token_here
 VITE_FREESOUND_API_KEY=your_freesound_api_key_here
 ```
 
@@ -40,13 +43,13 @@ VITE_FREESOUND_API_KEY=your_freesound_api_key_here
 2. Click "New token"
 3. Select "read" or "write" permissions
 4. Copy the token (starts with `hf_`)
-5. Add to `.env` as `VITE_HF_API_KEY`
+5. Add to `.env` as `VITE_HUGGINGFACE_API_KEY` (or `VITE_HF_API_KEY`)
 
 ### Replicate API Key  
 1. Go to https://replicate.com/account
 2. Find your API token
 3. Copy the token (starts with `r8_`)
-4. Add to `.env` as `VITE_REPLICATE_API_TOKEN`
+4. Add to `.env` as `VITE_REPLICATE_API_KEY` (or `VITE_REPLICATE_API_TOKEN`)
 
 ### ElevenLabs API Key
 1. Go to https://elevenlabs.io/app/settings/api-keys
@@ -99,8 +102,8 @@ npm run dev
    - ElevenLabs: Ensure key is active
 
 4. **Common Error Messages**:
-   - `"Invalid Hugging Face API key"` → Check VITE_HF_API_KEY
-   - `"Invalid Replicate API key"` → Check VITE_REPLICATE_API_TOKEN  
+   - `"Invalid Hugging Face API key"` → Check VITE_HUGGINGFACE_API_KEY / VITE_HF_API_KEY
+   - `"Invalid Replicate API key"` → Check VITE_REPLICATE_API_KEY / VITE_REPLICATE_API_TOKEN  
    - `"Model not found"` → Model might be loading, try again
    - `"Insufficient credits"` → Add credits to Replicate account
 

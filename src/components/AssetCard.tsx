@@ -1,8 +1,9 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { Download, Heart, Eye, ExternalLink } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Download, Heart, Eye } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatCompactNumber, getInitials } from "@/utils/formatters";
 
 interface AssetCardProps {
   id: string | number;
@@ -22,8 +23,14 @@ interface AssetCardProps {
   className?: string;
 }
 
+const typeMeta: Record<AssetCardProps["type"], { label: string; gradient: string }> = {
+  image: { label: "Image", gradient: "from-blue-500/80 to-cyan-400/80" },
+  video: { label: "Video", gradient: "from-emerald-500/80 to-teal-400/80" },
+  music: { label: "Music", gradient: "from-violet-500/80 to-fuchsia-400/80" },
+  template: { label: "Template", gradient: "from-amber-500/80 to-orange-400/80" },
+};
+
 export const AssetCard = ({
-  id,
   title,
   thumbnail,
   author,
@@ -39,173 +46,172 @@ export const AssetCard = ({
   isLiked = false,
   className = "",
 }: AssetCardProps) => {
-  const formatNumber = (num: number) => {
-    if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`;
-    if (num >= 1000) return `${(num / 1000).toFixed(1)}K`;
-    return num.toString();
-  };
+  const [loaded, setLoaded] = useState(false);
+  const typeStyle = typeMeta[type];
 
-  const getTypeColor = () => {
-    switch (type) {
-      case "image":
-        return "bg-blue-500";
-      case "video":
-        return "bg-green-500";
-      case "music":
-        return "bg-purple-500";
-      case "template":
-        return "bg-orange-500";
-      default:
-        return "bg-gray-500";
-    }
-  };
-
-  const getTypeLabel = () => {
-    switch (type) {
-      case "image":
-        return "Image";
-      case "video":
-        return "Video";
-      case "music":
-        return "Music";
-      case "template":
-        return "Template";
-      default:
-        return "Asset";
-    }
-  };
+  const avatar = (
+    <div className="flex items-center gap-2 min-w-0">
+      <div className="h-7 w-7 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center text-[10px] font-semibold text-primary-foreground shrink-0">
+        {author ? getInitials(author) : "?"}
+      </div>
+      {author && (
+        <span className="text-xs font-medium text-white/90 truncate">
+          {authorUrl ? (
+            <a
+              href={authorUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
+              onClick={(event) => event.stopPropagation()}
+            >
+              {author}
+            </a>
+          ) : (
+            author
+          )}
+        </span>
+      )}
+    </div>
+  );
 
   return (
-    <motion.div
-      whileHover={{ y: -4, scale: 1.02 }}
-      whileTap={{ scale: 0.98 }}
-      transition={{ type: "spring", stiffness: 300, damping: 30 }}
-      className={`group cursor-pointer ${className}`}
+    <motion.article
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      whileHover={{ y: -6 }}
+      transition={{ type: "spring", stiffness: 320, damping: 28 }}
+      className={`group relative rounded-3xl bg-card text-card-foreground shadow-soft hover:shadow-glow transition-shadow duration-300 overflow-hidden border border-white/5 ${className}`}
+      aria-label={title}
     >
-      <Card className="overflow-hidden border-0 shadow-lg hover:shadow-2xl transition-shadow duration-300">
-        <div className="relative aspect-video overflow-hidden bg-gray-100">
-          {/* Thumbnail */}
-          <img
-            src={thumbnail}
-            alt={title}
-            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
-            onClick={onPreview}
-          />
+      {/* Media */}
+      <button
+        type="button"
+        onClick={onPreview}
+        className="relative block w-full aspect-[4/5] overflow-hidden bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+        aria-label={`Preview ${title}`}
+      >
+        {!loaded && <Skeleton className="absolute inset-0 rounded-none shimmer" />}
+        <motion.img
+          src={thumbnail}
+          alt={title}
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setLoaded(true)}
+          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-110"
+          initial={{ opacity: 0, scale: 1.05 }}
+          animate={{ opacity: loaded ? 1 : 0, scale: loaded ? 1 : 1.05 }}
+          transition={{ duration: 0.5 }}
+        />
 
-          {/* Type Badge */}
-          <div className="absolute top-2 left-2">
-            <Badge className={`${getTypeColor()} text-white text-xs`}>
-              {getTypeLabel()}
-            </Badge>
+        {/* Top glass bar: avatar + type */}
+        <div className="absolute top-0 left-0 right-0 p-3 flex items-start justify-between gap-2">
+          <div className="glass rounded-full px-2 py-1.5 min-w-0 flex-1">
+            {avatar}
           </div>
-
-          {/* Overlay Actions */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-            <div className="absolute bottom-4 left-4 right-4 flex gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                className="flex-1 bg-white/90 hover:bg-white"
-                onClick={onPreview}
-              >
-                <Eye className="h-4 w-4 mr-1" />
-                Preview
-              </Button>
-              <Button
-                size="sm"
-                className="flex-1"
-                onClick={onDownload}
-              >
-                <Download className="h-4 w-4 mr-1" />
-                Download
-              </Button>
-            </div>
-          </div>
-
-          {/* Like Button */}
-          <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={onLike}
-            className={`absolute top-2 right-2 p-2 rounded-full transition-colors ${
-              isLiked
-                ? "bg-red-500 text-white"
-                : "bg-white/90 text-gray-700 hover:bg-white"
-            }`}
-          >
-            <Heart className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`} />
-          </motion.button>
+          <Badge className={`bg-gradient-to-r ${typeStyle.gradient} text-white border-0 text-[10px] font-semibold px-2 py-0.5`}>
+            {typeStyle.label}
+          </Badge>
         </div>
 
-        <CardContent className="p-4">
-          {/* Title */}
-          <h3 className="font-semibold text-gray-900 mb-2 line-clamp-2 group-hover:text-blue-600 transition-colors">
-            {title}
-          </h3>
+        {/* Bottom gradient overlay */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" aria-hidden="true" />
 
-          {/* Author */}
-          {author && (
-            <div className="flex items-center gap-2 mb-3">
-              <span className="text-sm text-gray-600">by</span>
-              {authorUrl ? (
-                <a
-                  href={authorUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1"
-                >
-                  {author}
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              ) : (
-                <span className="text-sm text-gray-700">{author}</span>
-              )}
-            </div>
-          )}
-
-          {/* Stats */}
-          <div className="flex items-center gap-4 text-sm text-gray-500 mb-3">
-            {views && (
-              <div className="flex items-center gap-1">
-                <Eye className="h-3 w-3" />
-                <span>{formatNumber(views)}</span>
-              </div>
+        {/* Hover actions */}
+        <div className="absolute bottom-0 left-0 right-0 p-3 translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300">
+          <div className="flex items-center gap-2">
+            {onPreview && (
+              <motion.button
+                whileTap={{ scale: 0.92 }}
+                type="button"
+                onClick={(event) => { event.stopPropagation(); onPreview(); }}
+                className="flex-1 flex items-center justify-center gap-1.5 rounded-xl glass px-3 py-2 text-xs font-semibold text-white hover:bg-white/15 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                aria-label="Preview"
+              >
+                <Eye className="h-3.5 w-3.5" />
+                Preview
+              </motion.button>
             )}
-            {likes && (
-              <div className="flex items-center gap-1">
-                <Heart className="h-3 w-3" />
-                <span>{formatNumber(likes)}</span>
-              </div>
-            )}
-            {downloads && (
-              <div className="flex items-center gap-1">
-                <Download className="h-3 w-3" />
-                <span>{formatNumber(downloads)}</span>
-              </div>
+            {onDownload && (
+              <motion.button
+                whileTap={{ scale: 0.92 }}
+                type="button"
+                onClick={(event) => { event.stopPropagation(); onDownload(); }}
+                className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-primary/90 hover:bg-primary text-primary-foreground px-3 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label="Download"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download
+              </motion.button>
             )}
           </div>
+        </div>
+      </button>
 
-          {/* Tags */}
-          {tags.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {tags.slice(0, 3).map((tag) => (
-                <Badge
-                  key={tag}
-                  variant="outline"
-                  className="text-xs px-2 py-0.5"
-                >
-                  {tag}
-                </Badge>
-              ))}
-              {tags.length > 3 && (
-                <Badge variant="outline" className="text-xs px-2 py-0.5">
-                  +{tags.length - 3}
-                </Badge>
-              )}
-            </div>
+      {/* Like button */}
+      {onLike && (
+        <motion.button
+          whileTap={{ scale: 0.86 }}
+          type="button"
+          onClick={onLike}
+          className={`absolute top-[3.25rem] right-3 z-10 p-2.5 rounded-full shadow-control transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            isLiked
+              ? "bg-gradient-to-br from-rose-500 to-red-600 text-white"
+              : "bg-black/40 text-white/80 hover:bg-black/60 hover:text-white"
+          }`}
+          aria-label={isLiked ? "Unlike" : "Like"}
+          aria-pressed={isLiked}
+        >
+          <Heart className={`h-4 w-4 transition-transform ${isLiked ? "fill-current scale-110" : ""}`} />
+        </motion.button>
+      )}
+
+      {/* Body */}
+      <div className="p-4 space-y-2.5">
+        <h3 className="font-semibold text-sm leading-snug line-clamp-2 group-hover:text-primary transition-colors">
+          {title}
+        </h3>
+
+        {/* Stats */}
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          {typeof views === "number" && views > 0 && (
+            <span className="flex items-center gap-1">
+              <Eye className="h-3 w-3" />
+              {formatCompactNumber(views)}
+            </span>
           )}
-        </CardContent>
-      </Card>
-    </motion.div>
+          {typeof likes === "number" && likes > 0 && (
+            <span className="flex items-center gap-1">
+              <Heart className="h-3 w-3" />
+              {formatCompactNumber(likes)}
+            </span>
+          )}
+          {typeof downloads === "number" && downloads > 0 && (
+            <span className="flex items-center gap-1">
+              <Download className="h-3 w-3" />
+              {formatCompactNumber(downloads)}
+            </span>
+          )}
+        </div>
+
+        {/* Tags */}
+        {tags.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {tags.slice(0, 3).map((tag) => (
+              <span
+                key={tag}
+                className="inline-flex items-center rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+              >
+                {tag}
+              </span>
+            ))}
+            {tags.length > 3 && (
+              <span className="inline-flex items-center rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                +{tags.length - 3}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </motion.article>
   );
 };

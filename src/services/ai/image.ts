@@ -31,99 +31,61 @@ const DEFAULT_GUIDANCE_SCALE = 3.5;
 
 export async function generateImage(request: ImageGenerationRequest): Promise<ImageGenerationResponse> {
   try {
-    const apiKey = import.meta.env.VITE_HUGGINGFACE_API_KEY;
-    
-    if (!apiKey) {
-      throw new Error('Hugging Face API key is not configured');
-    }
-
-    console.log('🎨 Image Generation Request:', {
+    console.log('🎨 Image Generation Request (via server):', {
       prompt: request.prompt,
       model: request.model || DEFAULT_MODEL,
-      apiKey: apiKey ? '✓ Present' : '✗ Missing'
     });
 
     const requestBody = {
-      inputs: request.prompt,
+      prompt: request.prompt,
+      model: request.model || DEFAULT_MODEL,
       parameters: {
-        num_inference_steps: request.steps || DEFAULT_STEPS,
+        steps: request.steps || DEFAULT_STEPS,
         guidance_scale: request.guidance_scale || DEFAULT_GUIDANCE_SCALE,
-        num_images_per_prompt: 1,
-        max_sequence_length: 512,
+        width: request.width,
+        height: request.height,
       },
     };
 
     const startTime = Date.now();
 
-    const response = await fetch(
-      `https://api-inference.huggingface.co/models/${request.model || DEFAULT_MODEL}`,
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(requestBody),
-      }
-    );
+    const response = await fetch('http://localhost:3001/api/generate-image', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(requestBody),
+    });
 
-    console.log('📡 Hugging Face Response Status:', response.status);
+    console.log('📡 Server Response Status:', response.status);
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      console.error('❌ Hugging Face API Error:', {
+      console.error('❌ Server API Error:', {
         status: response.status,
         statusText: response.statusText,
         error: errorData,
-        requestBody: requestBody
       });
       
-      // Specific error messages
-      if (response.status === 401) {
-        throw new Error('Invalid Hugging Face API key. Please check your VITE_HUGGINGFACE_API_KEY environment variable.');
-      } else if (response.status === 404) {
-        throw new Error('Model not found or not available. The FLUX.1-dev model might be loading or unavailable.');
-      } else if (response.status === 429) {
-        throw new Error('Rate limit exceeded. Please wait a moment and try again.');
-      } else if (response.status === 503) {
-        throw new Error('Model is currently loading. Please wait a moment and try again.');
-      }
-      
-      throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+      throw new Error(errorData.error || `Server error: ${response.status}`);
     }
 
-    // Handle image response
-    const contentType = response.headers.get('content-type');
-    
-    if (contentType?.includes('image')) {
-      const imageBlob = await response.blob();
-      const imageUrl = URL.createObjectURL(imageBlob);
-      
-      const endTime = Date.now();
-      const generationTime = endTime - startTime;
+    const data = await response.json();
+    const endTime = Date.now();
+    const generationTime = endTime - startTime;
 
-      return {
-        success: true,
-        images: [imageUrl],
-        generation_time: generationTime,
-      };
-    } else {
-      // Handle JSON response (for models that return JSON)
-      const data = await response.json();
-      
-      if (data.error) {
-        throw new Error(data.error);
-      }
+    console.log('✅ Image Generation Success:', {
+      success: data.success,
+      imageCount: data.images?.length,
+      generationTime,
+    });
 
-      const endTime = Date.now();
-      const generationTime = endTime - startTime;
-
-      return {
-        success: true,
-        images: Array.isArray(data) ? data : [data],
-        generation_time: generationTime,
-      };
-    }
+    return {
+      success: data.success,
+      images: data.images,
+      error: data.error,
+      generation_time: data.generation_time || generationTime,
+    };
   } catch (error) {
     console.error('Image generation error:', error);
     return {

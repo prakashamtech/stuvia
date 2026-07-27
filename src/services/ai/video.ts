@@ -31,87 +31,56 @@ const DEFAULT_MOTION_STRENGTH = 0.5;
 
 export async function generateVideo(request: VideoGenerationRequest): Promise<VideoGenerationResponse> {
   try {
-    const apiKey = import.meta.env.VITE_REPLICATE_API_KEY;
-    
-    if (!apiKey) {
-      throw new Error('Replicate API key is not configured');
-    }
-
-    console.log('🎬 Video Generation Request:', {
+    console.log('🎬 Video Generation Request (via server):', {
       prompt: request.prompt,
       duration: request.duration || DEFAULT_DURATION,
       fps: request.fps || DEFAULT_FPS,
       motion_strength: request.motion_strength || DEFAULT_MOTION_STRENGTH,
-      apiKey: apiKey ? '✓ Present' : '✗ Missing'
     });
 
-    // Convert image to base64
-    const imageBase64 = await fileToBase64(request.image);
-    
-    const requestBody = {
-      version: "5599ed30f032f1a5bd2384a99833c89ec238d6ab35a1b60616a637e978b67d15", // Correct SVD version
-      input: {
-        image: imageBase64,
-        prompt: request.prompt || "A cinematic video with smooth motion",
-        num_frames: (request.fps || DEFAULT_FPS) * (request.duration || DEFAULT_DURATION),
-        fps: request.fps || DEFAULT_FPS,
-        motion_bucket_id: Math.floor((request.motion_strength || DEFAULT_MOTION_STRENGTH) * 127),
-        decode_latents: true,
-      },
-    };
+    const formData = new FormData();
+    formData.append('image', request.image);
+    formData.append('prompt', request.prompt || "A cinematic video with smooth motion");
+    formData.append('duration', (request.duration || DEFAULT_DURATION).toString());
+    formData.append('fps', (request.fps || DEFAULT_FPS).toString());
+    formData.append('motion_strength', (request.motion_strength || DEFAULT_MOTION_STRENGTH).toString());
 
     const startTime = Date.now();
 
-    console.log('📡 Sending to Replicate API:', requestBody);
-
-    // Start prediction
-    const response = await fetch('https://api.replicate.com/v1/predictions', {
+    const response = await fetch('http://localhost:3001/api/generate-video', {
       method: 'POST',
-      headers: {
-        'Authorization': `Token ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(requestBody),
+      body: formData,
     });
 
-    console.log('📡 Replicate Response Status:', response.status);
+    console.log('📡 Server Response Status:', response.status);
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      console.error('❌ Replicate API Error:', {
+      console.error('❌ Server API Error:', {
         status: response.status,
         statusText: response.statusText,
         error: errorData,
-        requestBody: requestBody
       });
       
-      // Specific error messages
-      if (response.status === 401) {
-        throw new Error('Invalid Replicate API key. Please check your VITE_REPLICATE_API_KEY environment variable.');
-      } else if (response.status === 402) {
-        throw new Error('Insufficient credits in your Replicate account. Please add credits to continue.');
-      } else if (response.status === 404) {
-        throw new Error('Model version not found. The Stable Video Diffusion model might be unavailable.');
-      } else if (response.status === 429) {
-        throw new Error('Rate limit exceeded. Please wait a moment and try again.');
-      }
-      
-      throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
+      throw new Error(errorData.error || `Server error: ${response.status}`);
     }
 
-    const prediction = await response.json();
-    
-    // Poll for completion
-    const result = await pollForResult(prediction.id, apiKey);
-    
+    const data = await response.json();
     const endTime = Date.now();
     const generationTime = endTime - startTime;
 
+    console.log('✅ Video Generation Success:', {
+      success: data.success,
+      hasVideo: !!data.video_url,
+      generationTime,
+    });
+
     return {
-      success: true,
-      video_url: result.video_url,
-      generation_time: generationTime,
-      status: result.status,
+      success: data.success,
+      video_url: data.video_url,
+      error: data.error,
+      generation_time: data.generation_time || generationTime,
+      status: data.status || 'completed',
     };
   } catch (error) {
     console.error('Video generation error:', error);
@@ -167,10 +136,7 @@ async function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
-      const result = reader.result as string;
-      // Remove data URL prefix to get just the base64
-      const base64 = result.split(',')[1];
-      resolve(base64);
+      resolve(reader.result as string);
     };
     reader.onerror = reject;
     reader.readAsDataURL(file);
