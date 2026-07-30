@@ -7,9 +7,10 @@ const express = require('express');
 const cors = require('cors');
 const multer = require('multer');
 const fetch = require('node-fetch');
+const { textToImage } = require('@huggingface/inference');
 const path = require('path');
 const dns = require('dns');
-require('dotenv').config();
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 // Set Google DNS to resolve connectivity issues
 dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
@@ -40,6 +41,9 @@ const upload = multer({
   },
 });
 
+// Hugging Face API configuration
+const HF_API_URL = 'https://api-inference.huggingface.co/models';
+
 // API Keys (server-side environment variables)
 const HF_API_KEY = process.env.HF_API_KEY;
 const REPLICATE_API_KEY = process.env.REPLICATE_API_KEY;
@@ -62,8 +66,8 @@ app.get('/api/health', (req, res) => {
 app.post('/api/generate-image', async (req, res) => {
   try {
     // Validate API key
-    if (!HF_API_KEY) {
-      console.error('❌ Hugging Face API key not configured on server');
+    if (!REPLICATE_API_KEY) {
+      console.error('❌ Replicate API key not configured on server');
       return res.status(500).json({
         success: false,
         error: 'Image generation service not configured',
@@ -71,7 +75,7 @@ app.post('/api/generate-image', async (req, res) => {
       });
     }
 
-    const { prompt, model = 'runwayml/stable-diffusion-v1-5', parameters = {} } = req.body;
+    const { prompt, model = 'black-forest-labs/FLUX.1-dev', parameters = {} } = req.body;
 
     // Validate request
     if (!prompt || typeof prompt !== 'string' || prompt.trim().length === 0) {
@@ -96,33 +100,183 @@ app.post('/api/generate-image', async (req, res) => {
       hasParameters: Object.keys(parameters).length > 0,
     });
 
-    // Build request payload for Hugging Face API
-    const requestBody = {
-      inputs: prompt.trim(),
-      parameters: {
-        num_inference_steps: parameters.steps || 4,
-        guidance_scale: parameters.guidance_scale || 3.5,
-        num_images_per_prompt: 1,
-        ...parameters,
+    // Map Hugging Face style model ids to Replicate official model ids
+    const REPLICATE_IMAGE_MODELS = {
+      'black-forest-labs/FLUX.1-dev': {
+        replicateId: 'black-forest-labs/flux-dev',
+        scaleField: 'guidance',
+        defaultGuidance: 3.5,
+        defaultSteps: 28,
+        usesSize: false,
+      },
+      'black-forest-labs/FLUX.1-schnell': {
+        replicateId: 'black-forest-labs/flux-schnell',
+        scaleField: 'guidance',
+        defaultGuidance: 3.5,
+        defaultSteps: 4,
+        usesSize: false,
+      },
+      'stabilityai/stable-diffusion-xl-base-1.0': {
+        replicateId: 'stability-ai/sdxl',
+        scaleField: 'guidance_scale',
+        defaultGuidance: 7.5,
+        defaultSteps: 20,
+        usesSize: true,
+        defaultSize: { width: 1024, height: 1024 },
+      },
+      'runwayml/stable-diffusion-v1-5': {
+        replicateId: 'stability-ai/stable-diffusion',
+        scaleField: 'guidance_scale',
+        defaultGuidance: 7.5,
+        defaultSteps: 20,
+        usesSize: true,
+        defaultSize: { width: 512, height: 512 },
       },
     };
+    const modelConfig = REPLICATE_IMAGE_MODELS[model] || REPLICATE_IMAGE_MODELS['black-forest-labs/FLUX.1-dev'];
+
+    const input = {
+      prompt: prompt.trim(),
+      num_outputs: 1,
+      num_inference_steps: parameters.steps || modelConfig.defaultSteps,
+      [modelConfig.scaleField]: parameters.guidance_scale || parameters.guidance || modelConfig.defaultGuidance,
+    };
+
+    if (parameters.negative_prompt) {
+      input.negative_prompt = parameters.negative_prompt;
+    }
+
+    if (modelConfig.usesSize) {
+      input.width = parameters.width || modelConfig.defaultSize.width;
+      input.height = parameters.height || modelConfig.defaultSize.height;
+    } else {
+      input.aspect_ratio = parameters.aspect_ratio || '1:1';
+      input.output_format = parameters.output_format || 'png';
+      input.output_quality = parameters.output_quality || 80;
+    }
 
     const startTime = Date.now();
 
-    // Generate mock image using placeholder service (temporary fix for network issues)
-    console.log('🎨 Using mock image generation due to network connectivity issues');
-    const mockImageUrl = `https://picsum.photos/seed/${encodeURIComponent(prompt.substring(0, 50))}/1024/1024.jpg`;
-    
-    const generationTime = Date.now() - startTime;
+    // Make request to Replicate API (synchronous with wait)
+    const predictionResponse = await fetch('https://api.replicate.com/v1/predictions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Token ${REPLICATE_API_KEY}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'wait=55',
+      },
+      body: JSON.stringify({
+        version: modelConfig.replicateId,
+        input,
+      }),
+    });
+
+    let generationTime = Date.now() - startTime;
+
+    console.log('📡 Replicate Image Response:', {
+      status: predictionResponse.status,
+      statusText: predictionResponse.statusText,
+      generationTime,
+    });
+
+    if (!predictionResponse.ok) {
+      const errorData = await predictionResponse.json().catch(() => ({}));
+      console.error('❌ Replicate Image Error:', {
+        status: predictionResponse.status,
+        error: errorData,
+      });
+      const status = predictionResponse.status >= 500 ? 500 : predictionResponse.status;
+      let errorMessage = errorData.detail || errorData.error || `Replicate API error: ${predictionResponse.status}`;
+      if (predictionResponse.status === 401) errorMessage = 'Replicate API key is invalid or missing';
+      if (predictionResponse.status === 402) errorMessage = 'Insufficient Replicate credits. Add credits at https://replicate.com/billing';
+      if (predictionResponse.status === 404) errorMessage = `Model not found on Replicate: ${modelConfig.replicateId}`;
+      if (predictionResponse.status === 429) errorMessage = 'Replicate rate limit exceeded. Wait a moment and try again';
+      return res.status(status).json({
+        success: false,
+        error: errorMessage,
+        code: 'REPLICATE_API_ERROR',
+      });
+    }
+
+    let prediction = await predictionResponse.json();
+    console.log('✅ Replicate Image Prediction:', {
+      id: prediction.id,
+      status: prediction.status,
+    });
+
+    // Poll if the sync request returned before generation completed
+    const maxPollingTime = 300000; // 5 minutes
+    const pollingInterval = 5000; // 5 seconds
+    const maxAttempts = maxPollingTime / pollingInterval;
+    let attempts = 0;
+
+    while (
+      attempts < maxAttempts &&
+      prediction.status !== 'succeeded' &&
+      prediction.status !== 'failed' &&
+      prediction.status !== 'canceled'
+    ) {
+      attempts++;
+      await new Promise((resolve) => setTimeout(resolve, pollingInterval));
+
+      const statusResponse = await fetch(prediction.urls.get, {
+        headers: { 'Authorization': `Token ${REPLICATE_API_KEY}` },
+      });
+
+      if (!statusResponse.ok) {
+        throw new Error(`Failed to poll prediction status: ${statusResponse.status}`);
+      }
+
+      prediction = await statusResponse.json();
+      console.log(`📈 Prediction Status (${attempts}):`, {
+        id: prediction.id,
+        status: prediction.status,
+      });
+    }
+
+    generationTime = Date.now() - startTime;
+
+    if (prediction.status === 'failed' || prediction.status === 'canceled') {
+      return res.status(500).json({
+        success: false,
+        error: prediction.error || 'Image generation was canceled or failed',
+        code: 'GENERATION_FAILED',
+      });
+    }
+
+    let images = [];
+    if (Array.isArray(prediction.output) && prediction.output.length > 0) {
+      images = prediction.output;
+    } else if (typeof prediction.output === 'string') {
+      images = [prediction.output];
+    } else if (prediction.output?.url) {
+      images = [prediction.output.url];
+    }
+
+    if (images.length === 0) {
+      return res.status(500).json({
+        success: false,
+        error: 'No image returned from Replicate',
+        code: 'NO_IMAGE_URL',
+      });
+    }
+
+    console.log('✅ Image Generation Success:', {
+      predictionId: prediction.id,
+      imageCount: images.length,
+      generationTime,
+      model,
+    });
 
     return res.json({
       success: true,
-      images: [mockImageUrl],
+      images,
       generation_time: generationTime,
-      model_used: 'mock-generation',
+      model_used: model,
+      prediction_id: prediction.id,
       metadata: {
-        note: 'Using mock image generation due to network connectivity issues',
-        contentType: 'image/jpeg',
+        replicate_model: modelConfig.replicateId,
+        status: prediction.status,
       },
     });
 
